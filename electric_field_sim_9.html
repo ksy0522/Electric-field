@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>전기장과 전위차 탐구 시뮬레이션</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-border: #30363d;
+    --accent: #58a6ff;
+    --accent-warm: #f0883e;
+    --accent-pos: #ff6b6b;
+    --accent-neg: #4dabf7;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --highlight: #ffd60a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-warm) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p {
+    color: var(--text-dim);
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    border-bottom: 2px solid var(--panel-border);
+  }
+  .tab {
+    padding: 12px 20px;
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab:hover:not(.active) {
+    color: var(--text);
+  }
+  .scene {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .scene.active { display: block; }
+  .scene-header {
+    margin-bottom: 16px;
+  }
+  .scene-header h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .scene-header p {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 20px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  canvas {
+    width: 100%;
+    height: 460px;          /* Safari: 명시적 height 필요 */
+    background: #000;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    display: block;
+    cursor: crosshair;
+    -webkit-tap-highlight-color: transparent; /* iOS 탭 하이라이트 제거 */
+  }
+  .controls {
+    background: rgba(13, 17, 23, 0.6);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .control-group {
+    margin-bottom: 16px;
+  }
+  .control-group:last-child { margin-bottom: 0; }
+  .control-group label {
+    display: block;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .control-group input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .control-group .value {
+    display: inline-block;
+    color: var(--highlight);
+    font-weight: 600;
+    margin-left: 6px;
+    font-family: 'Courier New', monospace;
+  }
+  .btn {
+    padding: 8px 14px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    margin-right: 6px;
+    margin-top: 6px;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .btn:hover { background: #79b8ff; transform: translateY(-1px); }
+  .btn.secondary { background: var(--panel-border); color: var(--text); }
+  .btn.secondary:hover { background: #484f58; }
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .checkbox-row input { margin-right: 8px; accent-color: var(--accent); }
+  .info-box {
+    background: rgba(88, 166, 255, 0.08);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 10px 12px;
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .info-box strong { color: var(--highlight); }
+  .reading {
+    background: #000;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 10px;
+    margin-top: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+  }
+  .reading-value {
+    color: var(--highlight);
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .question-card {
+    margin-top: 20px;
+    padding: 16px;
+    background: linear-gradient(135deg, rgba(240,136,62,0.1) 0%, rgba(240,136,62,0.05) 100%);
+    border: 1px solid rgba(240,136,62,0.3);
+    border-radius: 8px;
+  }
+  .question-card h3 {
+    color: var(--accent-warm);
+    font-size: 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .question-card h3::before {
+    content: "🔍";
+  }
+  .question-card p {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>전기장과 전위차 탐구 시뮬레이션</h1>
+    <p>회로 속 전류는 왜 흐를까? — 보이지 않는 전기장과 전위차를 눈으로 확인해보자</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-scene="1">① 점전하의 전기장</button>
+    <button class="tab" data-scene="2">② 평행판과 전위차</button>
+    <button class="tab" data-scene="3">③ 전위차가 만드는 전류</button>
+  </div>
+
+  <!-- Scene 1: Point Charge -->
+  <section class="scene active" id="scene1">
+    <div class="scene-header">
+      <h2>① 점전하 주변의 전기장</h2>
+      <p>전하의 종류와 크기를 바꾸어 보며, 전기장이 무엇인지 탐구해보자.</p>
+    </div>
+    <div class="layout">
+      <div>
+        <canvas id="canvas1" width="800" height="500"></canvas>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#ff6b6b"></span> (+)전하</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#4dabf7"></span> (−)전하</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ffd60a"></span> 시험전하 (드래그)</div>
+          <div class="legend-item"><span style="color:#58a6ff">→</span> 전기장 벡터</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="control-group">
+          <label>전하 1 종류</label>
+          <button class="btn" id="q1-pos" style="width:48%">⊕ (+)</button>
+          <button class="btn secondary" id="q1-neg" style="width:48%">⊖ (−)</button>
+        </div>
+        <div class="control-group">
+          <label>전하 1 크기 <span class="value" id="q1-val">+1.0</span></label>
+          <input type="range" id="q1-size" min="0" max="3" step="0.1" value="1">
+        </div>
+        <div class="control-group">
+          <label>전하 2 종류</label>
+          <button class="btn secondary" id="q2-pos" style="width:48%">⊕ (+)</button>
+          <button class="btn" id="q2-neg" style="width:48%">⊖ (−)</button>
+        </div>
+        <div class="control-group">
+          <label>전하 2 크기 <span class="value" id="q2-val">−1.0</span></label>
+          <input type="range" id="q2-size" min="0" max="3" step="0.1" value="1">
+        </div>
+        <div class="control-group">
+          <label class="checkbox-row"><input type="checkbox" id="show-field-lines" checked>전기력선 표시</label>
+          <label class="checkbox-row"><input type="checkbox" id="show-vectors" checked>전기장 벡터 표시</label>
+          <label class="checkbox-row"><input type="checkbox" id="show-test">시험전하 놓기</label>
+        </div>
+        <div class="reading">
+          시험전하 위치 전기장 세기<br>
+          <span class="reading-value" id="E-reading">0.00 N/C</span>
+        </div>
+      </div>
+    </div>
+    <div class="question-card">
+      <h3>탐구 질문</h3>
+      <p>1) 전하의 크기를 키우면 전기장은 어떻게 변하나요?<br>
+         2) (+)전하와 (−)전하 주변의 전기력선 모양은 어떻게 다른가요?<br>
+         3) 시험전하를 전하 가까이 가져갈수록 전기장 세기는 어떻게 변하나요?</p>
+    </div>
+  </section>
+
+  <!-- Scene 2: Parallel Plates -->
+  <section class="scene" id="scene2">
+    <div class="scene-header">
+      <h2>② 평행판 사이의 전기장과 전위차</h2>
+      <p>건전지 양극에 연결된 두 평행판을 상상해보자. 두 판 사이에 어떤 전기장이 만들어지고, 전위는 어떻게 변할까?</p>
+    </div>
+    <div class="layout">
+      <div>
+        <canvas id="canvas2" width="800" height="500"></canvas>
+        <div class="legend">
+          <div class="legend-item"><span style="color:#ff6b6b">+</span> 양극판 (높은 전위)</div>
+          <div class="legend-item"><span style="color:#4dabf7">−</span> 음극판 (낮은 전위)</div>
+          <div class="legend-item"><span style="color:#58a6ff">→</span> 전기장</div>
+          <div class="legend-item"><span style="color:#a5d6ff">⋯</span> 등전위면</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="control-group">
+          <label>전압 V <span class="value" id="V-val">5.0 V</span></label>
+          <input type="range" id="V-slider" min="0" max="12" step="0.5" value="5">
+        </div>
+        <div class="control-group">
+          <label>판 간격 d <span class="value" id="d-val">0.20 m</span></label>
+          <input type="range" id="d-slider" min="0.05" max="0.40" step="0.01" value="0.20">
+        </div>
+        <div class="control-group">
+          <label class="checkbox-row"><input type="checkbox" id="show-eq" checked>등전위면 표시</label>
+          <label class="checkbox-row"><input type="checkbox" id="show-E-arrows" checked>전기장 화살표 표시</label>
+          <label class="checkbox-row"><input type="checkbox" id="show-graph" checked>전위 그래프 표시</label>
+        </div>
+        <div class="reading">
+          전기장 세기 E = V/d<br>
+          <span class="reading-value" id="E2-reading">25.0 V/m</span>
+        </div>
+        <div class="info-box">
+          <strong>전위(V):</strong> 단위 양전하가 가지는 전기적 위치 에너지<br>
+          <strong>전위차(ΔV):</strong> 두 지점 사이 전위의 차이<br>
+          <strong>전기장(E):</strong> 단위 양전하가 받는 힘
+        </div>
+      </div>
+    </div>
+    <div class="question-card">
+      <h3>탐구 질문</h3>
+      <p>1) 전압 V를 2배로 하면 전기장은 어떻게 변하나요?<br>
+         2) 판 간격 d를 절반으로 하면 전기장은 어떻게 변하나요?<br>
+         3) 등전위면은 전기장과 어떤 관계에 있나요? (각도?)</p>
+    </div>
+  </section>
+
+  <!-- Scene 3: Charge in Field -->
+  <section class="scene" id="scene3">
+    <div class="scene-header">
+      <h2>③ 전위차가 만드는 전류</h2>
+      <p>두 판 사이에 양전하를 놓아보자. 전기장이 전하에 힘을 주고, 전하가 움직이면 전류가 된다!</p>
+    </div>
+    <div class="layout">
+      <div>
+        <canvas id="canvas3" width="800" height="500"></canvas>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#ff6b6b"></span> 양전하 (전류 운반)</div>
+          <div class="legend-item"><span style="color:#58a6ff">→</span> 전기장</div>
+          <div class="legend-item"><span style="color:#ffd60a">→</span> 전하의 속도</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="control-group">
+          <label>전압 V <span class="value" id="V3-val">3.0 V</span></label>
+          <input type="range" id="V3-slider" min="0" max="10" step="0.5" value="3">
+        </div>
+        <div class="control-group">
+          <label>입자 수 <span class="value" id="N3-val">15</span></label>
+          <input type="range" id="N3-slider" min="1" max="40" step="1" value="15">
+        </div>
+        <div class="control-group">
+          <button class="btn" id="play-btn">▶ 시작</button>
+          <button class="btn secondary" id="reset-btn">⟲ 리셋</button>
+        </div>
+        <div class="reading">
+          평균 입자 속도<br>
+          <span class="reading-value" id="speed-reading">0.0</span>
+        </div>
+        <div class="info-box">
+          전압이 클수록 → 전기장이 강해지고 → 전하가 받는 힘이 커지고 → <strong>전류가 더 크게 흐른다.</strong><br><br>
+          이것이 바로 <strong>옴의 법칙 V = IR</strong>의 직관적 의미!
+        </div>
+      </div>
+    </div>
+    <div class="question-card">
+      <h3>탐구 질문 — 회로와 연결하기</h3>
+      <p>1) 전압 V를 0으로 하면 양전하는 어떻게 움직이나요? 왜 그럴까요?<br>
+         2) 전압을 키우면 입자들의 속도는 어떻게 변하나요?<br>
+         3) 이것을 우리가 만든 LED 회로와 연결해보세요. 건전지(전압)는 회로 속에서 무엇을 만드나요?<br>
+         4) 만약 같은 전압에서 입자(전자)가 잘 움직이지 못하게 막는 것이 있다면, 그것을 무엇이라고 부를까요? <em style="color:var(--highlight)">(힌트: 단위는 Ω)</em></p>
+    </div>
+  </section>
+</div>
+
+<script>
+// ==================== Tab switching ====================
+const tabs = document.querySelectorAll('.tab');
+const scenes = document.querySelectorAll('.scene');
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    tabs.forEach(t => t.classList.remove('active'));
+    scenes.forEach(s => s.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('scene' + tab.dataset.scene).classList.add('active');
+
+    // Safari needs extra time after display change to recalculate layout.
+    // Double setTimeout (vs rAF) is more reliable on iOS Safari.
+    const sceneNum = tab.dataset.scene;
+    setTimeout(() => {
+      setTimeout(() => {
+        if (sceneNum === '1' && window.__redrawScene1) window.__redrawScene1();
+        if (sceneNum === '2' && window.__redrawScene2) window.__redrawScene2();
+        if (sceneNum === '3' && window.__redrawScene3) window.__redrawScene3();
+      }, 50);
+    }, 0);
+  });
+});
+
+// ==================== Helper: get canvas with proper resolution ====================
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  // Safari/iOS: getBoundingClientRect may return 0 when tab is hidden
+  // offsetWidth/offsetHeight are more reliable
+  const w = (rect.width  > 0 ? rect.width  : canvas.offsetWidth)  || 800;
+  const h = (rect.height > 0 ? rect.height : canvas.offsetHeight) || 460;
+  canvas.width  = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // reset previous scale
+  ctx.scale(dpr, dpr);
+  return { ctx, w, h };
+}
+
+// ====================================================
+// SCENE 1: Two point charges + field lines + test charge
+// ====================================================
+(function scene1() {
+  const canvas = document.getElementById('canvas1');
+  let q1 = { x: 0, y: 0, q: +1.0, dragging: false };
+  let q2 = { x: 0, y: 0, q: -1.0, dragging: false };
+  let testCharge = { x: 0, y: 0, active: false };
+  let showFieldLines = true;
+  let showVectors = true;
+  let showTest = false;
+
+  function init() {
+    const w = (canvas.getBoundingClientRect().width  || canvas.offsetWidth)  || 800;
+    const h = (canvas.getBoundingClientRect().height || canvas.offsetHeight) || 460;
+    q1.x = w * 0.35; q1.y = h / 2;
+    q2.x = w * 0.65; q2.y = h / 2;
+    testCharge.x = w / 2; testCharge.y = h * 0.25;
+  }
+
+  function fieldAt(px, py) {
+    let Ex = 0, Ey = 0;
+    [q1, q2].forEach(charge => {
+      const dx = px - charge.x;
+      const dy = py - charge.y;
+      const r2 = dx*dx + dy*dy;
+      if (r2 < 25) return;
+      const r = Math.sqrt(r2);
+      const k = 8000;
+      const E = k * charge.q / r2;
+      Ex += E * dx / r;
+      Ey += E * dy / r;
+    });
+    return { Ex, Ey, mag: Math.sqrt(Ex*Ex + Ey*Ey) };
+  }
+
+  function traceFieldLine(startX, startY, direction) {
+    const points = [{x: startX, y: startY}];
+    let x = startX, y = startY;
+    const ds = 4; // 스텝 크기 키워서 곡선이 더 잘 휘도록
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width  / dpr;
+    const ch = canvas.height / dpr;
+    const margin = 40;
+    for (let i = 0; i < 1500; i++) {
+      const f = fieldAt(x, y);
+      if (f.mag < 0.0005) break;
+      x += direction * ds * f.Ex / f.mag;
+      y += direction * ds * f.Ey / f.mag;
+      if (x < -margin || x > cw + margin || y < -margin || y > ch + margin) break;
+      // 전하 흡수 판정: 반경을 22px로 늘려 확실히 흡수
+      let stop = false;
+      [q1, q2].forEach(c => {
+        if (Math.abs(c.q) < 0.05) return;
+        if (Math.hypot(x - c.x, y - c.y) < 22) stop = true;
+      });
+      if (stop) break;
+      points.push({x, y});
+    }
+    return points;
+  }
+
+  function drawArrow(ctx, pts, frac, dir) {
+    // frac: 0~1, position along pts to place arrowhead
+    // dir: +1 = forward (pts order), -1 = backward
+    const idx = Math.floor(pts.length * frac);
+    const idx2 = dir > 0 ? idx + 5 : idx - 5;
+    if (!pts[idx] || !pts[idx2]) return;
+    const ax = pts[idx2].x - pts[idx].x;
+    const ay = pts[idx2].y - pts[idx].y;
+    const am = Math.hypot(ax, ay);
+    if (am < 0.1) return;
+    const ux = ax / am, uy = ay / am;
+    ctx.fillStyle = 'rgba(88, 166, 255, 0.75)';
+    ctx.beginPath();
+    ctx.moveTo(pts[idx].x + ux * 6, pts[idx].y + uy * 6);
+    ctx.lineTo(pts[idx].x - uy * 4, pts[idx].y + ux * 4);
+    ctx.lineTo(pts[idx].x + uy * 4, pts[idx].y - ux * 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawFieldLines(ctx) {
+    ctx.strokeStyle = 'rgba(88, 166, 255, 0.55)';
+    ctx.lineWidth = 1.4;
+
+    const posCharges = [q1, q2].filter(c => c.q >  0.05);
+    const negCharges = [q1, q2].filter(c => c.q < -0.05);
+
+    function strokeLine(pts) {
+      if (pts.length < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j].x, pts[j].y);
+      ctx.stroke();
+    }
+
+    // 두 전하가 매우 가까이 있는지 체크 (선 흡수 판정에 필요)
+    function lineEndsNearCharge(pts, targetCharge) {
+      if (pts.length < 2) return false;
+      const last = pts[pts.length - 1];
+      return Math.hypot(last.x - targetCharge.x, last.y - targetCharge.y) < 30;
+    }
+
+    // ── (+)전하에서 정방향 추적 ──
+    posCharges.forEach(charge => {
+      const numLines = Math.max(12, Math.round(Math.abs(charge.q) * 14));
+      for (let i = 0; i < numLines; i++) {
+        const angle = (i / numLines) * Math.PI * 2;
+        const sx = charge.x + 19 * Math.cos(angle);
+        const sy = charge.y + 19 * Math.sin(angle);
+        const pts = traceFieldLine(sx, sy, 1);
+        strokeLine(pts);
+        drawArrow(ctx, pts, 0.4, 1);
+        if (pts.length > 80) drawArrow(ctx, pts, 0.7, 1);
+      }
+    });
+
+    // ── (−)전하에서 역방향 추적 (= 전하 쪽으로 들어오는 선) ──
+    // (+)전하가 있으면 이미 (+)→(−)로 가는 선이 그려졌으므로,
+    // (−)전하만 따로 있는 경우와 (−)전하 뒤쪽 선만 추가로 그린다
+    negCharges.forEach(charge => {
+      const numLines = Math.max(12, Math.round(Math.abs(charge.q) * 14));
+      for (let i = 0; i < numLines; i++) {
+        const angle = (i / numLines) * Math.PI * 2;
+        const sx = charge.x + 19 * Math.cos(angle);
+        const sy = charge.y + 19 * Math.sin(angle);
+        const pts = traceFieldLine(sx, sy, -1);
+        if (pts.length < 2) continue;
+
+        // (+)전하가 있고 이 선이 (+)전하 근처에 도달했다면
+        // → 이미 (+)에서 그린 선과 중복이므로 건너뜀
+        if (posCharges.length > 0) {
+          const reachedPositive = posCharges.some(p => lineEndsNearCharge(pts, p));
+          if (reachedPositive) continue;
+        }
+
+        // 화면 밖으로 나간 선만 그림 (또는 (−)만 있는 경우)
+        const rev = [...pts].reverse();
+        strokeLine(rev);
+        drawArrow(ctx, rev, 0.4, 1);
+        if (rev.length > 80) drawArrow(ctx, rev, 0.7, 1);
+      }
+    });
+  }
+
+  function draw() {
+    const { ctx, w, h } = setupCanvas(canvas);
+    ctx.clearRect(0, 0, w, h);
+
+    // Background grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 0; y < h; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // Field lines
+    if (showFieldLines) {
+      drawFieldLines(ctx);
+    }
+
+    // Vector field grid
+    if (showVectors) {
+      const step = 50;
+      for (let x = step/2; x < w; x += step) {
+        for (let y = step/2; y < h; y += step) {
+          const f = fieldAt(x, y);
+          if (f.mag < 0.5) continue;
+          const len = Math.min(20, Math.log(f.mag + 1) * 5);
+          const ux = f.Ex / f.mag, uy = f.Ey / f.mag;
+          const x2 = x + ux * len, y2 = y + uy * len;
+          ctx.strokeStyle = 'rgba(165, 214, 255, 0.5)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+          // Arrow head
+          ctx.fillStyle = 'rgba(165, 214, 255, 0.7)';
+          ctx.beginPath();
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - ux*5 - uy*3, y2 - uy*5 + ux*3);
+          ctx.lineTo(x2 - ux*5 + uy*3, y2 - uy*5 - ux*3);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // Charges
+    [q1, q2].forEach(c => {
+      if (Math.abs(c.q) < 0.05) return;
+      const r = 12 + Math.abs(c.q) * 4;
+      const grad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+      if (c.q > 0) {
+        grad.addColorStop(0, '#ff8a8a'); grad.addColorStop(1, '#cc4444');
+      } else {
+        grad.addColorStop(0, '#7dc4ff'); grad.addColorStop(1, '#2080dd');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(c.q > 0 ? '+' : '−', c.x, c.y);
+    });
+
+    // Test charge
+    if (showTest) {
+      const f = fieldAt(testCharge.x, testCharge.y);
+      // arrow showing field at this point
+      if (f.mag > 0.5) {
+        const len = Math.min(60, Math.log(f.mag + 1) * 12);
+        const ux = f.Ex / f.mag, uy = f.Ey / f.mag;
+        const x2 = testCharge.x + ux * len, y2 = testCharge.y + uy * len;
+        ctx.strokeStyle = '#ffd60a';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(testCharge.x, testCharge.y); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.fillStyle = '#ffd60a';
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - ux*10 - uy*5, y2 - uy*10 + ux*5);
+        ctx.lineTo(x2 - ux*10 + uy*5, y2 - uy*10 - ux*5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffd60a';
+      ctx.beginPath(); ctx.arc(testCharge.x, testCharge.y, 8, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      document.getElementById('E-reading').textContent = f.mag.toFixed(2) + ' N/C';
+    } else {
+      document.getElementById('E-reading').textContent = '시험전하를 놓아주세요';
+    }
+  }
+
+  // Mouse interaction
+  function getMouse(e) {
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+  }
+  canvas.addEventListener('mousedown', e => {
+    const m = getMouse(e);
+    if (showTest && Math.hypot(m.x - testCharge.x, m.y - testCharge.y) < 14) {
+      testCharge.dragging = true;
+    } else if (Math.hypot(m.x - q1.x, m.y - q1.y) < 20) {
+      q1.dragging = true;
+    } else if (Math.hypot(m.x - q2.x, m.y - q2.y) < 20) {
+      q2.dragging = true;
+    }
+  });
+  canvas.addEventListener('mousemove', e => {
+    const m = getMouse(e);
+    if (q1.dragging) { q1.x = m.x; q1.y = m.y; draw(); }
+    if (q2.dragging) { q2.x = m.x; q2.y = m.y; draw(); }
+    if (testCharge.dragging) { testCharge.x = m.x; testCharge.y = m.y; draw(); }
+  });
+  window.addEventListener('mouseup', () => {
+    q1.dragging = false; q2.dragging = false; testCharge.dragging = false;
+  });
+
+  // Touch
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const m = getMouse(e);
+    if (showTest && Math.hypot(m.x - testCharge.x, m.y - testCharge.y) < 20) {
+      testCharge.dragging = true;
+    } else if (Math.hypot(m.x - q1.x, m.y - q1.y) < 25) {
+      q1.dragging = true;
+    } else if (Math.hypot(m.x - q2.x, m.y - q2.y) < 25) {
+      q2.dragging = true;
+    }
+  });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const m = getMouse(e);
+    if (q1.dragging) { q1.x = m.x; q1.y = m.y; draw(); }
+    if (q2.dragging) { q2.x = m.x; q2.y = m.y; draw(); }
+    if (testCharge.dragging) { testCharge.x = m.x; testCharge.y = m.y; draw(); }
+  });
+  canvas.addEventListener('touchend', () => {
+    q1.dragging = false; q2.dragging = false; testCharge.dragging = false;
+  });
+
+  // Controls
+  function updateBtnStyles() {
+    document.getElementById('q1-pos').className = q1.q >= 0 ? 'btn' : 'btn secondary';
+    document.getElementById('q1-neg').className = q1.q < 0 ? 'btn' : 'btn secondary';
+    document.getElementById('q2-pos').className = q2.q >= 0 ? 'btn' : 'btn secondary';
+    document.getElementById('q2-neg').className = q2.q < 0 ? 'btn' : 'btn secondary';
+  }
+  function updateLabels() {
+    document.getElementById('q1-val').textContent = (q1.q > 0 ? '+' : '') + q1.q.toFixed(1);
+    document.getElementById('q2-val').textContent = (q2.q > 0 ? '+' : '') + q2.q.toFixed(1);
+  }
+
+  document.getElementById('q1-pos').onclick = () => {
+    q1.q = Math.abs(q1.q); updateBtnStyles(); updateLabels(); draw();
+  };
+  document.getElementById('q1-neg').onclick = () => {
+    q1.q = -Math.abs(q1.q); updateBtnStyles(); updateLabels(); draw();
+  };
+  document.getElementById('q2-pos').onclick = () => {
+    q2.q = Math.abs(q2.q); updateBtnStyles(); updateLabels(); draw();
+  };
+  document.getElementById('q2-neg').onclick = () => {
+    q2.q = -Math.abs(q2.q); updateBtnStyles(); updateLabels(); draw();
+  };
+  document.getElementById('q1-size').oninput = (e) => {
+    const v = parseFloat(e.target.value);
+    q1.q = (q1.q >= 0 ? 1 : -1) * v;
+    updateLabels(); draw();
+  };
+  document.getElementById('q2-size').oninput = (e) => {
+    const v = parseFloat(e.target.value);
+    q2.q = (q2.q >= 0 ? 1 : -1) * v;
+    updateLabels(); draw();
+  };
+  document.getElementById('show-field-lines').onchange = (e) => {
+    showFieldLines = e.target.checked; draw();
+  };
+  document.getElementById('show-vectors').onchange = (e) => {
+    showVectors = e.target.checked; draw();
+  };
+  document.getElementById('show-test').onchange = (e) => {
+    showTest = e.target.checked; draw();
+  };
+
+  // Safari: init after layout is fully painted
+  function safariSafeInit() {
+    setTimeout(() => { init(); updateBtnStyles(); updateLabels(); draw(); }, 80);
+  }
+  if (document.readyState === 'complete') {
+    safariSafeInit();
+  } else {
+    window.addEventListener('load', safariSafeInit);
+  }
+  window.addEventListener('resize', () => { init(); draw(); });
+
+  // Expose for tab-switch redraw
+  window.__redrawScene1 = () => { init(); draw(); };
+})();
+
+// ====================================================
+// SCENE 2: Parallel plates with potential
+// ====================================================
+(function scene2() {
+  const canvas = document.getElementById('canvas2');
+  let V = 5.0;
+  let d = 0.20; // meters (will be scaled to canvas)
+  let showEq = true, showArrows = true, showGraph = true;
+
+  function draw() {
+    const { ctx, w, h } = setupCanvas(canvas);
+    ctx.clearRect(0, 0, w, h);
+
+    // Layout: top half plates+field, bottom half graph (if enabled)
+    const graphH = showGraph ? 160 : 0;
+    const fieldH = h - graphH;
+
+    // Canvas mapping: d (meters) maps to a fraction of fieldH
+    const maxD = 0.40;
+    const plateGap = (d / maxD) * (fieldH * 0.7);
+    const cx = w / 2;
+    const cy = fieldH / 2;
+    const plateLen = w * 0.55;
+    const topY = cy - plateGap / 2;
+    const botY = cy + plateGap / 2;
+
+    // Background gradient hinting at potential
+    const grad = ctx.createLinearGradient(0, topY, 0, botY);
+    grad.addColorStop(0, 'rgba(255, 107, 107, 0.10)');
+    grad.addColorStop(1, 'rgba(77, 171, 247, 0.10)');
+    ctx.fillStyle = grad;
+    ctx.fillRect((w-plateLen)/2, topY, plateLen, plateGap);
+
+    // Equipotential lines
+    if (showEq && V > 0.01) {
+      ctx.strokeStyle = 'rgba(165, 214, 255, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      const numEq = 8;
+      for (let i = 1; i < numEq; i++) {
+        const y = topY + (plateGap * i / numEq);
+        ctx.beginPath();
+        ctx.moveTo((w-plateLen)/2, y);
+        ctx.lineTo((w+plateLen)/2, y);
+        ctx.stroke();
+        // Label
+        const Vline = V - (V * i / numEq);
+        ctx.fillStyle = 'rgba(165, 214, 255, 0.7)';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(Vline.toFixed(1) + ' V', (w+plateLen)/2 + 6, y+3);
+      }
+      ctx.setLineDash([]);
+    }
+
+    // E field arrows
+    if (showArrows && V > 0.01) {
+      const E = V / d;
+      const arrowLen = Math.min(40, Math.max(8, plateGap * 0.18));
+      const numArrows = 7;
+      ctx.strokeStyle = '#58a6ff';
+      ctx.fillStyle = '#58a6ff';
+      ctx.lineWidth = 2;
+      for (let i = 1; i <= numArrows; i++) {
+        const x = (w-plateLen)/2 + plateLen * i/(numArrows+1);
+        const y1 = topY + plateGap * 0.25;
+        const y2 = botY - plateGap * 0.25;
+        const numSeg = Math.max(2, Math.floor(plateGap / 60));
+        for (let s = 0; s < numSeg; s++) {
+          const ys = y1 + (y2 - y1) * (s + 0.5) / numSeg;
+          ctx.beginPath();
+          ctx.moveTo(x, ys - arrowLen/2);
+          ctx.lineTo(x, ys + arrowLen/2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x, ys + arrowLen/2);
+          ctx.lineTo(x - 5, ys + arrowLen/2 - 7);
+          ctx.lineTo(x + 5, ys + arrowLen/2 - 7);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // Plates
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect((w-plateLen)/2, topY - 8, plateLen, 8);
+    ctx.fillStyle = '#4dabf7';
+    ctx.fillRect((w-plateLen)/2, botY, plateLen, 8);
+
+    // Plate labels
+    ctx.fillStyle = '#ff6b6b';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('+ ' + V.toFixed(1) + ' V', (w-plateLen)/2 - 12, topY - 4);
+    ctx.fillStyle = '#4dabf7';
+    ctx.fillText('0 V', (w-plateLen)/2 - 12, botY + 4);
+
+    // d label
+    ctx.strokeStyle = '#ffd60a';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3,3]);
+    const dx = (w+plateLen)/2 + 60;
+    ctx.beginPath();
+    ctx.moveTo(dx, topY); ctx.lineTo(dx, botY); ctx.stroke();
+    ctx.setLineDash([]);
+    // arrows
+    ctx.beginPath(); ctx.moveTo(dx-4, topY+6); ctx.lineTo(dx, topY); ctx.lineTo(dx+4, topY+6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(dx-4, botY-6); ctx.lineTo(dx, botY); ctx.lineTo(dx+4, botY-6); ctx.stroke();
+    ctx.fillStyle = '#ffd60a';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('d = ' + d.toFixed(2) + ' m', dx + 8, (topY+botY)/2);
+
+    // Graph: V vs y (slope = E = V/d)
+    if (showGraph) {
+      const gy0 = fieldH + 15;
+      const gh  = graphH - 30;
+      const gx0 = 60;
+      const gw  = w - 120;
+
+      // Fixed scales so slope is meaningfully comparable
+      const Vmax = 12;     // y-axis max (matches slider max)
+      const dmax = 0.40;   // x-axis max (matches slider max)
+
+      // axes
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(gx0, gy0); ctx.lineTo(gx0, gy0 + gh);
+      ctx.moveTo(gx0, gy0 + gh); ctx.lineTo(gx0 + gw, gy0 + gh);
+      ctx.stroke();
+
+      // y-axis ticks (gridlines for V) — every 2V
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillStyle = 'rgba(230,237,243,0.6)';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let vv = 0; vv <= Vmax; vv += 2) {
+        const yy = gy0 + gh - (vv / Vmax) * gh;
+        ctx.beginPath();
+        ctx.moveTo(gx0, yy); ctx.lineTo(gx0 + gw, yy);
+        ctx.stroke();
+        ctx.fillText(vv.toString(), gx0 - 6, yy);
+      }
+
+      // x-axis ticks (for d) — every 0.10 m
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let dd = 0; dd <= dmax; dd += 0.1) {
+        const xx = gx0 + (dd / dmax) * gw;
+        ctx.fillText(dd.toFixed(1), xx, gy0 + gh + 4);
+      }
+
+      // axis labels
+      ctx.fillStyle = '#e6edf3';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText('V (V)', gx0 - 8, gy0 + 6);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('판 간 위치 x (m)  — 음극(0) → 양극(d)', gx0 + gw/2, gy0 + gh + 18);
+
+      // Plot V(x) = (V/d)·x  from x=0 to x=d
+      // Map: x=0  →  px=gx0 (and V=0 → py=gy0+gh)
+      //      x=d  →  px=gx0 + (d/dmax)*gw    V_at_d = V → py=gy0+gh - (V/Vmax)*gh
+      const px0 = gx0;
+      const py0 = gy0 + gh;
+      const pxEnd = gx0 + (d / dmax) * gw;
+      const pyEnd = gy0 + gh - (Math.min(V, Vmax) / Vmax) * gh;
+
+      // Highlight the area under the line slightly
+      ctx.fillStyle = 'rgba(240,136,62,0.08)';
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(pxEnd, pyEnd);
+      ctx.lineTo(pxEnd, py0);
+      ctx.closePath();
+      ctx.fill();
+
+      // The actual V-x line (slope = E)
+      ctx.strokeStyle = '#f0883e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(pxEnd, pyEnd);
+      ctx.stroke();
+
+      // Endpoint markers
+      ctx.fillStyle = '#4dabf7';
+      ctx.beginPath(); ctx.arc(px0, py0, 4, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath(); ctx.arc(pxEnd, pyEnd, 4, 0, Math.PI*2); ctx.fill();
+
+      // Slope label near the middle of the line
+      const midX = (px0 + pxEnd) / 2;
+      const midY = (py0 + pyEnd) / 2;
+      const E = V / d;
+      ctx.save();
+      ctx.fillStyle = '#f0883e';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      // place label slightly above the line
+      ctx.fillText('기울기 = E = ' + E.toFixed(1) + ' V/m', midX, midY - 8);
+      ctx.restore();
+    }
+
+    // E reading
+    document.getElementById('E2-reading').textContent = (V / d).toFixed(1) + ' V/m';
+  }
+
+  document.getElementById('V-slider').oninput = (e) => {
+    V = parseFloat(e.target.value);
+    document.getElementById('V-val').textContent = V.toFixed(1) + ' V';
+    draw();
+  };
+  document.getElementById('d-slider').oninput = (e) => {
+    d = parseFloat(e.target.value);
+    document.getElementById('d-val').textContent = d.toFixed(2) + ' m';
+    draw();
+  };
+  document.getElementById('show-eq').onchange = (e) => { showEq = e.target.checked; draw(); };
+  document.getElementById('show-E-arrows').onchange = (e) => { showArrows = e.target.checked; draw(); };
+  document.getElementById('show-graph').onchange = (e) => { showGraph = e.target.checked; draw(); };
+
+  // Scene 2 is hidden on load, so no need to draw immediately.
+  // It will be drawn when the tab is clicked via __redrawScene2.
+  window.addEventListener('resize', draw);
+
+  // Expose for tab-switch redraw
+  window.__redrawScene2 = draw;
+})();
+
+// ====================================================
+// SCENE 3: Charges moving in field (current)
+// ====================================================
+(function scene3() {
+  const canvas = document.getElementById('canvas3');
+  let V = 3.0;
+  let N = 15;
+  let particles = [];
+  let running = false;
+  let animationId = null;
+
+  class Particle {
+    constructor(w, h) {
+      this.reset(w, h, true);
+    }
+    reset(w, h, randomY) {
+      const margin = 60;
+      this.x = margin + Math.random() * 60;
+      this.y = h * 0.15 + Math.random() * h * 0.7;
+      this.vx = 0;
+      this.vy = 0;
+    }
+    update(dt, w, h, V) {
+      // Field is horizontal, from + (left) to - (right)... wait
+      // Actually let's set: left plate = +, right plate = -, so field points right
+      // Force on positive charge = to the right
+      const E = V / 0.5; // pretend d = 0.5
+      const ax = E * 5; // some scaling
+      // small thermal-like noise so trajectories look more dynamic
+      this.vx += ax * dt + (Math.random()-0.5) * 30 * dt;
+      this.vy += (Math.random()-0.5) * 80 * dt;
+      // damping (simulating resistance / friction)
+      this.vx *= 0.96;
+      this.vy *= 0.92;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      // Reset on edges
+      if (this.x > w - 60) {
+        this.reset(w, h, true);
+      }
+      if (this.y < 30) { this.y = 30; this.vy = Math.abs(this.vy)*0.5; }
+      if (this.y > h - 30) { this.y = h - 30; this.vy = -Math.abs(this.vy)*0.5; }
+    }
+  }
+
+  function initParticles(w, h) {
+    particles = [];
+    for (let i = 0; i < N; i++) {
+      particles.push(new Particle(w, h));
+    }
+  }
+
+  function draw() {
+    const { ctx, w, h } = setupCanvas(canvas);
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw plates (left = +, right = -)
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect(40, 40, 12, h - 80);
+    ctx.fillStyle = '#4dabf7';
+    ctx.fillRect(w - 52, 40, 12, h - 80);
+
+    // Plate labels
+    ctx.fillStyle = '#ff6b6b';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('+ ' + V.toFixed(1) + 'V', 46, 30);
+    ctx.fillStyle = '#4dabf7';
+    ctx.fillText('0 V', w - 46, 30);
+
+    // Connection wires (representing circuit)
+    ctx.strokeStyle = '#666';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(46, 40); ctx.lineTo(46, 20); ctx.lineTo(w - 46, 20); ctx.lineTo(w - 46, 40);
+    ctx.stroke();
+    // Battery symbol on top
+    ctx.strokeStyle = '#ffd60a';
+    ctx.lineWidth = 2;
+    const batX = w/2;
+    ctx.beginPath();
+    ctx.moveTo(batX - 10, 14); ctx.lineTo(batX - 10, 26);
+    ctx.moveTo(batX - 4, 10); ctx.lineTo(batX - 4, 30);
+    ctx.moveTo(batX + 4, 14); ctx.lineTo(batX + 4, 26);
+    ctx.moveTo(batX + 10, 10); ctx.lineTo(batX + 10, 30);
+    ctx.stroke();
+
+    // E field arrows in middle
+    if (V > 0.01) {
+      const fieldArea = { x1: 60, x2: w - 60, y1: 50, y2: h - 40 };
+      const cols = 8, rows = 4;
+      ctx.strokeStyle = 'rgba(88, 166, 255, 0.45)';
+      ctx.fillStyle = 'rgba(88, 166, 255, 0.55)';
+      ctx.lineWidth = 1.5;
+      const arrowLen = 18 + V * 1.5;
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          const x = fieldArea.x1 + (fieldArea.x2 - fieldArea.x1) * (i + 0.5) / cols;
+          const y = fieldArea.y1 + (fieldArea.y2 - fieldArea.y1) * (j + 0.5) / rows;
+          ctx.beginPath();
+          ctx.moveTo(x - arrowLen/2, y);
+          ctx.lineTo(x + arrowLen/2, y);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x + arrowLen/2, y);
+          ctx.lineTo(x + arrowLen/2 - 6, y - 4);
+          ctx.lineTo(x + arrowLen/2 - 6, y + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // Particles
+    let totalSpeed = 0;
+    particles.forEach(p => {
+      // Velocity arrow
+      const sp = Math.hypot(p.vx, p.vy);
+      totalSpeed += sp;
+      if (sp > 5) {
+        ctx.strokeStyle = 'rgba(255, 214, 10, 0.8)';
+        ctx.lineWidth = 1.5;
+        const len = Math.min(20, sp * 0.15);
+        const ux = p.vx / sp, uy = p.vy / sp;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + ux * len, p.y + uy * len);
+        ctx.stroke();
+      }
+      // Particle
+      const r = 7;
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      grad.addColorStop(0, '#ff8a8a');
+      grad.addColorStop(1, '#cc4444');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('+', p.x, p.y);
+    });
+
+    // Average speed reading
+    const avg = particles.length ? totalSpeed / particles.length : 0;
+    document.getElementById('speed-reading').textContent = avg.toFixed(1);
+  }
+
+  function step() {
+    if (!running) return;
+    const w = canvas.width / (window.devicePixelRatio || 1);
+    const h = canvas.height / (window.devicePixelRatio || 1);
+    particles.forEach(p => p.update(0.05, w, h, V));
+    draw();
+    animationId = requestAnimationFrame(step);
+  }
+
+  function reset() {
+    running = false;
+    if (animationId) cancelAnimationFrame(animationId);
+    const w = (canvas.getBoundingClientRect().width  || canvas.offsetWidth)  || 800;
+    const h = (canvas.getBoundingClientRect().height || canvas.offsetHeight) || 460;
+    initParticles(w, h);
+    draw();
+    document.getElementById('play-btn').textContent = '▶ 시작';
+  }
+
+  document.getElementById('V3-slider').oninput = (e) => {
+    V = parseFloat(e.target.value);
+    document.getElementById('V3-val').textContent = V.toFixed(1) + ' V';
+    if (!running) draw();
+  };
+  document.getElementById('N3-slider').oninput = (e) => {
+    N = parseInt(e.target.value);
+    document.getElementById('N3-val').textContent = N;
+    const w = (canvas.getBoundingClientRect().width  || canvas.offsetWidth)  || 800;
+    const h = (canvas.getBoundingClientRect().height || canvas.offsetHeight) || 460;
+    initParticles(w, h);
+    draw();
+  };
+  document.getElementById('play-btn').onclick = () => {
+    running = !running;
+    document.getElementById('play-btn').textContent = running ? '⏸ 정지' : '▶ 시작';
+    if (running) step();
+  };
+  document.getElementById('reset-btn').onclick = reset;
+
+  // Scene 3 is hidden on load; skip initial draw.
+  window.addEventListener('resize', () => {
+    const w = canvas.offsetWidth || 800;
+    const h = canvas.offsetHeight || 460;
+    initParticles(w, h);
+    draw();
+  });
+
+  // Expose for tab-switch redraw
+  window.__redrawScene3 = () => {
+    const w = (canvas.getBoundingClientRect().width  || canvas.offsetWidth)  || 800;
+    const h = (canvas.getBoundingClientRect().height || canvas.offsetHeight) || 460;
+    if (particles.length === 0) initParticles(w, h);
+    else {
+      // reposition particles that are out of bounds
+      particles.forEach(p => {
+        if (p.x > w || p.y > h) { p.x = 80 + Math.random() * 60; p.y = h * 0.2 + Math.random() * h * 0.6; }
+      });
+    }
+    draw();
+  };
+})();
+</script>
+</body>
+</html>
